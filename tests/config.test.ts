@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { DEFAULT_CONFIG, effectsOffered, exportDownload, exportFormats, instrumentChoices, keyboardOn, recordModes, resolveConfig, uploadAccept } from "../src/core/config";
+import { DEFAULT_CONFIG, effectsOffered, limitProblem, exportDownload, exportFormats, instrumentChoices, keyboardOn, recordModes, resolveConfig, uploadAccept } from "../src/core/config";
 import { INSTRUMENTS } from "../src/core/instruments";
 import { DEFAULT_LABELS, createT } from "../src/core/labels";
+import { addAsset, addAssetClip, addTrack, duplicateClip, emptyTimeline } from "../src/core/timeline";
 
 describe("configuration", () => {
   it("turns everything on by default and takes only what differs", () => {
@@ -62,5 +63,19 @@ describe("labels", () => {
     expect(t("pause")).toBe(DEFAULT_LABELS.pause);
     expect(t("uploading", { name: "a.wav" })).toBe("Uploading a.wav…");
     expect(t("clipDescription", { name: "A", kind: "audio", track: "T", start: "0 seconds", length: "1 second" })).toContain("A, audio clip on T");
+  });
+
+  it("refuses an edit that breaks a limit, but never one that makes things smaller", () => {
+    const base = addAsset(emptyTimeline(), { id: "a", kind: "audio", ref: "r", name: "A", duration_ms: 1000 });
+    const one = addAssetClip(base, "a", 0)!.timeline;
+    const two = duplicateClip(one, one.tracks[0]!.clips[0]!.id)!.timeline;
+    const limits = { ...DEFAULT_CONFIG.limits, maxClips: 1, maxTracks: 2, maxDurationMs: 1500 };
+    expect(limitProblem(one, two, limits)).toBe("clips");
+    expect(limitProblem(emptyTimeline(), addTrack(emptyTimeline(), "audio"), limits)).toBe("tracks");
+    expect(limitProblem(emptyTimeline(), one, { ...limits, maxClips: 5 })).toBeNull();
+    expect(limitProblem(one, two, { ...limits, maxClips: 5 })).toBe("duration"); // the copy ends at 2 s
+    // already over a limit (it was lowered after saving): taking things away, or changing nothing, is allowed
+    expect(limitProblem(two, one, limits)).toBeNull();
+    expect(limitProblem(two, two, limits)).toBeNull();
   });
 });

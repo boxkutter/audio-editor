@@ -158,8 +158,8 @@ export function useRecorder(options: RecorderOptions): Recorder {
     handleNoteRef.current({ on, pitch, velocity, at: performance.now() });
   }, []);
 
-  const start = useCallback(async () => {
-    if (phaseRef.current !== "idle") return;
+  const starting = useRef(false);
+  const beginTake = useCallback(async () => {
     const engine = opts.current.engine();
     const target = opts.current.target();
     if (!engine) return;
@@ -193,6 +193,17 @@ export function useRecorder(options: RecorderOptions): Recorder {
     limit.current = window.setTimeout(() => void stopRef.current(), opts.current.maxMs);
   }, [countIn, deviceId, openWith]);
 
+  /** Starts a take; a second press while the first is still opening the microphone is ignored. */
+  const start = useCallback(async () => {
+    if (phaseRef.current !== "idle" || starting.current) return;
+    starting.current = true;
+    try {
+      await beginTake();
+    } finally {
+      starting.current = false;
+    }
+  }, [beginTake]);
+
   const stop = useCallback(async () => {
     const engine = opts.current.engine();
     clearTimeout(limit.current);
@@ -208,8 +219,8 @@ export function useRecorder(options: RecorderOptions): Recorder {
     setPhaseBoth("saving");
     try {
       if (mode === "microphone") {
-        const recording = await micRef.current!.stop();
-        await opts.current.onAudio(recording, begin, id);
+        const recording = await micRef.current?.stop();
+        if (recording) await opts.current.onAudio(recording, begin, id);
       } else {
         const notes = take.current?.finish() ?? [];
         if (notes.length) opts.current.onNotes(notes, begin, lengthMs, id);

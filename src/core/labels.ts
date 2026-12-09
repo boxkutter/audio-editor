@@ -134,6 +134,8 @@ export const DEFAULT_LABELS = {
   newMidiTrack: "New MIDI track",
   removeTrack: "Remove track",
   tooManyTracks: "That is as many tracks as this editor allows.",
+  tooManyClips: "That is as many clips as this editor allows.",
+  tooLong: "That would make the project longer than this editor allows.",
   armTrack: "Record onto this track",
   armShort: "R",
   armTrackNamed: "Record onto {name}",

@@ -65,6 +65,7 @@ export class Microphone {
     this.analyser = context.createAnalyser();
     this.analyser.fftSize = 1024;
     context.createMediaStreamSource(stream).connect(this.analyser);
+    if (context.state === "suspended") void context.resume(); // so the level meter moves even if the page's audio rules started it paused
     this.meter = new Float32Array(this.analyser.fftSize);
   }
 

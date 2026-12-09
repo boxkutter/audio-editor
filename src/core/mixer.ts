@@ -111,7 +111,7 @@ function effectChain(ctx: BaseAudioContext, track: Track, tempo: number): { inpu
 
 /** A fingerprint of what changes the shape of the graph: anything else can be applied live. */
 export function structureKey(timeline: Timeline): string {
-  return JSON.stringify([timeline.tempo, timeline.tracks.map((t) => [t.id, t.instrument, t.effects, t.clips])]);
+  return JSON.stringify([timeline.tempo, timeline.beats_per_bar, timeline.tracks.map((t) => [t.id, t.instrument, t.effects, t.clips])]);
 }
 
 function gainEnvelope(param: AudioParam, clip: Clip, level: number, fromMs: number, startAt: number, atOf: (ms: number) => number) {

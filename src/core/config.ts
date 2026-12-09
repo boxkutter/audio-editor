@@ -5,7 +5,7 @@
  */
 import type { CaptureMode } from "./capture";
 import { INSTRUMENTS, type InstrumentSpec } from "./instruments";
-import { EFFECTS, type EffectType } from "./timeline";
+import { EFFECTS, timelineEnd, type EffectType, type Timeline } from "./timeline";
 import type { BitDepth } from "./wav";
 import type { ExportFormat } from "./adapter";
 
@@ -227,4 +227,18 @@ export function exportFormats(config: EditorConfig): ExportFormat[] {
 export function exportDownload(config: EditorConfig): boolean {
   const e = config.features.export;
   return !e || typeof e !== "object" || e.download !== false;
+}
+
+const clipCount = (timeline: Timeline) => timeline.tracks.reduce((n, t) => n + t.clips.length, 0);
+
+/**
+ * Which limit an edit would break, if any: more tracks, more clips or a longer project than
+ * `limits` allows. Only a change that makes things bigger is refused, so a project already over a
+ * limit (from before it was lowered) can still be edited down.
+ */
+export function limitProblem(before: Timeline, after: Timeline, limits: LimitOptions): "tracks" | "clips" | "duration" | null {
+  if (after.tracks.length > limits.maxTracks && after.tracks.length > before.tracks.length) return "tracks";
+  if (clipCount(after) > limits.maxClips && clipCount(after) > clipCount(before)) return "clips";
+  if (timelineEnd(after) > limits.maxDurationMs && timelineEnd(after) > timelineEnd(before)) return "duration";
+  return null;
 }

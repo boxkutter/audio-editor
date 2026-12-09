@@ -278,3 +278,12 @@ describe("files and times", () => {
     expect(formatTime(-5)).toBe("0:00.0");
   });
 });
+
+describe("the mix's fingerprint", () => {
+  it("changes with the time signature (the metronome's accents follow it), not with a fader", async () => {
+    const { structureKey } = await import("../src/core/mixer");
+    const tl = emptyTimeline();
+    expect(structureKey({ ...tl, beats_per_bar: 3 })).not.toBe(structureKey(tl));
+    expect(structureKey({ ...tl, master_volume: 0.5 })).toBe(structureKey(tl));
+  });
+});

@@ -1,6 +1,6 @@
 import { forwardRef, useCallback, useEffect, useId, useImperativeHandle, useMemo, useReducer, useRef, useState, type ReactNode } from "react";
 import type { EditorAdapter, ExportFormat, MediaRef, Project } from "../core/adapter";
-import { exportDownload, exportFormats, keyboardOn, resolveConfig, type EditorOptions } from "../core/config";
+import { exportDownload, exportFormats, keyboardOn, limitProblem, resolveConfig, type EditorOptions } from "../core/config";
 import { recordingName, type Recording } from "../core/capture";
 import { PLAY_LEAD_MS, AudioEngine, supportsAudio } from "../core/engine";
 import { placeClip, type AddMode } from "../core/edits";
@@ -192,7 +192,12 @@ function Editor({ project, exportActions, header, barStart, libraryKey, classNam
     return () => window.removeEventListener("beforeunload", warn);
   }, [canSave]);
 
-  const edit = useCallback((next: Timeline, select?: string | null) => dispatch({ type: "edit", timeline: next, select }), []);
+  /** One undo step. An edit that would break a limit (tracks, clips, length) is refused with a message. */
+  const edit = useCallback((next: Timeline, select?: string | null) => {
+    const problem = limitProblem(stateRef.current.timeline, next, config.limits);
+    if (problem) return setMessage(t(problem === "tracks" ? "tooManyTracks" : problem === "clips" ? "tooManyClips" : "tooLong"));
+    dispatch({ type: "edit", timeline: next, select });
+  }, [config.limits, t]);
   const live = useCallback((next: Timeline) => {
     liveBefore.current ??= stateRef.current.timeline;
     dispatch({ type: "live", timeline: next });
@@ -248,7 +253,6 @@ function Editor({ project, exportActions, header, barStart, libraryKey, classNam
       const asset: Asset = { id: newId("a"), kind: "audio", ref: media.ref, name: (media.name ?? file.name).slice(0, 200), duration_ms: media.durationMs ?? Math.round(buffer.duration * 1000), channels: buffer.numberOfChannels, sample_rate: buffer.sampleRate };
       engine.current?.adopt(asset.id, buffer);
       placeAsset(asset, place);
-      setMessage(null);
     } catch (error) {
       adapter.onError?.(errorOf(error));
       setMessage(error instanceof Error && error.message ? error.message : t("fileRefused", { name: file.name }));
@@ -322,7 +326,6 @@ function Editor({ project, exportActions, header, barStart, libraryKey, classNam
         if (!placed) return;
         tl = skip ? updateClip(placed.timeline, placed.clipId, { in_ms: skip, duration_ms: length }) : placed.timeline;
         edit(tl, placed.clipId);
-        setMessage(null);
       } catch (error) {
         adapter.onError?.(errorOf(error));
         setMessage(error instanceof Error && error.message ? error.message : t("fileRefused", { name }));
@@ -345,8 +348,8 @@ function Editor({ project, exportActions, header, barStart, libraryKey, classNam
   }
 
   function newTrack(kind: "audio" | "midi") {
-    if (stateRef.current.timeline.tracks.length >= config.limits.maxTracks) return setMessage(t("tooManyTracks"));
     const next = addTrack(stateRef.current.timeline, kind, kind === "midi" ? Object.keys(config.instruments)[0] : undefined);
+    if (next.tracks.length > config.limits.maxTracks) return setMessage(t("tooManyTracks"));
     edit(next);
     setArmedId(next.tracks[next.tracks.length - 1]!.id);
   }
@@ -372,7 +375,7 @@ function Editor({ project, exportActions, header, barStart, libraryKey, classNam
 
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
-      const target = event.target as HTMLElement | null;
+      const target = event.target instanceof Element ? event.target : null;
       if (target?.closest("input, textarea, select, [contenteditable]")) return;
       const mod = event.ctrlKey || event.metaKey;
       if (event.key === " " && target?.tagName !== "BUTTON" && !target?.closest("[role=button]")) { event.preventDefault(); toggle(); }

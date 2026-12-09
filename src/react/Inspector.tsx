@@ -1,4 +1,4 @@
-import { useId, type ReactNode } from "react";
+import { useId, useState, type ReactNode } from "react";
 import { effectsOffered, instrumentChoices } from "../core/config";
 import {
   EFFECTS, MAX_SPEED, MIN_SPEED, addTrack, alignClip, closeGaps, duplicateClip, effectAmount, findClip, formatTime, moveClip, removeClip, removeTrack, rippleRemove, setMaster, setSpeed, setTrackEffect, splitClip, trimEnd, updateClip, updateTrack,
@@ -32,6 +32,30 @@ function Range({ label, value, min, max, step, show, onLive, onCommit, disabled 
   );
 }
 
+/**
+ * A number of seconds you can type into. It keeps what is typed as it is (so "3." and "3.5" can be
+ * written) and applies it when you leave the field or press Enter; an invalid entry reverts.
+ */
+function SecondsField({ label, ms, min, disabled, onChange }: { label: string; ms: number; min: number; disabled?: boolean; onChange: (ms: number) => void }) {
+  const uid = useId();
+  const cx = useCx();
+  const [text, setText] = useState<string | null>(null);
+  const done = () => {
+    if (text !== null && text.trim() !== "" && Number.isFinite(Number(text))) {
+      const next = Math.max(0, Math.round(Number(text) * 1000));
+      if (next !== ms) onChange(next);
+    }
+    setText(null);
+  };
+  return (
+    <div className="ae-field">
+      <label htmlFor={uid}>{label}</label>
+      <input id={uid} className={cx("input", "ae-input")} type="number" inputMode="decimal" min={min} step={0.01} disabled={disabled} value={text ?? (ms / 1000).toFixed(2)}
+        onChange={(e) => setText(e.target.value)} onBlur={done} onKeyDown={(e) => { if (e.key === "Enter") done(); else if (e.key === "Escape") setText(null); }} />
+    </div>
+  );
+}
+
 function Section({ title, children }: { title: string; children: ReactNode }) {
   const id = useId();
   return (
@@ -59,8 +83,6 @@ export function Inspector({ timeline, clipId, fallbackTrack, playhead, onEdit, o
   const input = cx("input", "ae-input");
   const offered = effectsOffered(config);
   const patchClip = (patch: Partial<Clip>) => (clip ? updateClip(timeline, clip.id, patch) : timeline);
-  const sec = (ms: number) => (ms / 1000).toFixed(2);
-  const secs = (value: string) => Math.max(0, Math.round(Number(value) * 1000));
 
   return (
     <section className={cx("panel", "ae-panel ae-inspector")} aria-labelledby={`${uid}-h`}>
@@ -73,14 +95,8 @@ export function Inspector({ timeline, clipId, fallbackTrack, playhead, onEdit, o
             <input id={`${uid}-name`} className={input} type="text" maxLength={80} value={clip.name ?? ""} placeholder={t("clipHeading")} onChange={(e) => onLive(patchClip({ name: e.target.value }))} onBlur={() => onCommit()} />
           </div>
           <div className="ae-row">
-            <div className="ae-field">
-              <label htmlFor={`${uid}-start`}>{t("startAt")}</label>
-              <input id={`${uid}-start`} className={input} type="number" min={0} step={0.01} value={sec(clip.start_ms)} onChange={(e) => onEdit(moveClip(timeline, clip.id, secs(e.target.value)))} />
-            </div>
-            <div className="ae-field">
-              <label htmlFor={`${uid}-len`}>{t("length")}</label>
-              <input id={`${uid}-len`} className={input} type="number" min={0.05} step={0.01} value={sec(clip.duration_ms)} disabled={!f.trim} onChange={(e) => onEdit(trimEnd(timeline, clip.id, clip.start_ms + secs(e.target.value)))} />
-            </div>
+            <SecondsField key={`${clip.id}-start`} label={t("startAt")} ms={clip.start_ms} min={0} onChange={(ms) => onEdit(moveClip(timeline, clip.id, ms))} />
+            <SecondsField key={`${clip.id}-len`} label={t("length")} ms={clip.duration_ms} min={0.05} disabled={!f.trim} onChange={(ms) => onEdit(trimEnd(timeline, clip.id, clip.start_ms + ms))} />
           </div>
           {f.volume ? <Range label={t("gain")} value={clip.volume ?? 1} min={0} max={2} step={0.01} show={pct} onLive={(v) => onLive(patchClip({ volume: v }))} onCommit={() => onCommit()} /> : null}
           {f.pan ? <Range label={t("pan")} value={clip.pan ?? 0} min={-1} max={1} step={0.01} show={panText} onLive={(v) => onLive(patchClip({ pan: v }))} onCommit={() => onCommit()} /> : null}
