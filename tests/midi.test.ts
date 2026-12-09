@@ -196,3 +196,20 @@ describe("Standard MIDI Files", () => {
     expect([instrumentForProgram(0, 0), instrumentForProgram(33, 0), instrumentForProgram(19, 0), instrumentForProgram(89, 0), instrumentForProgram(0, 9)]).toEqual(["piano", "bass", "organ", "pad", "drums"]);
   });
 });
+
+describe("channels in a written file", () => {
+  it("keeps channel 10 (9 here) for drums, however many pitched tracks there are", () => {
+    let tl: Timeline = { ...emptyTimeline(), tracks: [] };
+    for (let i = 0; i < 30; i += 1) {
+      tl = addTrack(tl, "midi", "piano");
+      tl = addMidiClip(tl, 0, 1000, [note(`n${i}`, 60, 0, 200)], tl.tracks[tl.tracks.length - 1]!.id).timeline;
+    }
+    tl = addTrack(tl, "midi", "drums");
+    tl = addMidiClip(tl, 0, 1000, [note("k", 36, 0, 100)], tl.tracks[tl.tracks.length - 1]!.id).timeline;
+    const parsed = parseMidi(writeMidi(tl));
+    const pitched = parsed.tracks.filter((t) => t.channel !== 9);
+    expect(pitched).toHaveLength(30);
+    expect(parsed.tracks.filter((t) => t.channel === 9)).toHaveLength(1);
+    expect(parsed.tracks[parsed.tracks.length - 1]!.channel).toBe(9);
+  });
+});

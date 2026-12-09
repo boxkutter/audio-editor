@@ -187,7 +187,7 @@ export function writeMidi(timeline: Timeline, instruments: Record<string, Instru
     const events: { tick: number; order: number; bytes: number[] }[] = [];
     const spec = instruments[t.instrument ?? "piano"];
     const drums = isDrums(spec);
-    if (!drums && nextChannel === 9) nextChannel = 10;
+    if (!drums && nextChannel % 16 === 9) nextChannel += 1; // channel 10 (9 here) is for drums only
     const channel = drums ? 9 : nextChannel % 16;
     let count = 0;
     for (const clip of t.clips) {

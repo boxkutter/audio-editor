@@ -43,7 +43,7 @@ export function PianoRoll({ timeline, clip, track, playhead, grid, drums, onLive
 
   // The rows shown: the drum kit's pieces, or from a little below the lowest note to a little above the highest.
   const pitches = useMemo(() => {
-    if (drums) return [...DRUM_ROWS].reverse();
+    if (drums) return [...new Set([...DRUM_ROWS, ...notes.map((n) => n.pitch)])].sort((a, b) => b - a); // plus any other pitch the clip uses, so no note is hidden
     let low = 55;
     let high = 79;
     for (const n of notes) { low = Math.min(low, n.pitch - 3); high = Math.max(high, n.pitch + 3); }

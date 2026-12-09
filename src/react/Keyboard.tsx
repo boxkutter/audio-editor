@@ -16,27 +16,30 @@ export function Keyboard({ pressed, onKey, computerKeys }: Props) {
   const cx = useCx();
   const [octave, setOctave] = useState(4);
   const base = (octave + 1) * 12;
-  const held = useRef(new Set<string>());
+  // computer key -> the pitch it started, so letting go ends that note even if the octave changed meanwhile
+  const held = useRef(new Map<string, number>());
   const pointer = useRef(new Map<number, number>());
 
   useEffect(() => {
     if (!computerKeys) return;
     const down = (e: KeyboardEvent) => {
-      const target = e.target as HTMLElement | null;
+      const target = e.target instanceof Element ? e.target : null;
       if (e.ctrlKey || e.metaKey || e.altKey || target?.closest("input, textarea, select, [contenteditable]")) return;
       const k = e.key.toLowerCase();
       if (k === "z") { setOctave((o) => Math.max(0, o - 1)); return; }
       if (k === "x") { setOctave((o) => Math.min(8, o + 1)); return; }
       const offset = KEYBOARD_KEYS[k];
       if (offset === undefined || e.repeat || held.current.has(k)) return;
-      held.current.add(k);
-      onKey(Math.min(127, base + offset), true);
+      const pitch = Math.min(127, base + offset);
+      held.current.set(k, pitch);
+      onKey(pitch, true);
     };
     const up = (e: KeyboardEvent) => {
       const k = e.key.toLowerCase();
-      const offset = KEYBOARD_KEYS[k];
-      if (offset === undefined || !held.current.delete(k)) return;
-      onKey(Math.min(127, base + offset), false);
+      const pitch = held.current.get(k);
+      if (pitch === undefined) return;
+      held.current.delete(k);
+      onKey(pitch, false);
     };
     window.addEventListener("keydown", down);
     window.addEventListener("keyup", up);
