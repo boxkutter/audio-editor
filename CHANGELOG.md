@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.1.1
 Fixes from a review and a test in a real browser.
 - **Typing a start time or length** in the clip settings now works ("3.5" used to turn into "3.00" as you typed); the value applies when you leave the field or press Enter.
 - **Limits are enforced:** `limits.maxClips` and `limits.maxDurationMs` were documented but never checked. Every way of adding (upload, recording, duplicate, split, MIDI import) now refuses with a message when it would pass `maxTracks`, `maxClips` or `maxDurationMs`; a project already over a limit can still be edited down.
